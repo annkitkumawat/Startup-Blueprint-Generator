@@ -1,0 +1,37 @@
+# startup-blueprint-generator deployment configuration for IBM Cloud Code Engine
+# Usage:
+#   ibmcloud ce application create --name startup-blueprint-generator \
+#     --image <your-registry>/startup-blueprint-generator:latest \
+#     --port 8080 \
+#     --env WATSONX_APIKEY=<your-key> \
+#     --env WATSONX_URL=https://us-south.ml.cloud.ibm.com \
+#     --env WATSONX_PROJECT_ID=<your-project-id> \
+#     --env GRANITE_MODEL_ID=ibm/granite-3-8b-instruct \
+#     --min-scale 0 \
+#     --max-scale 3 \
+#     --memory 2G \
+#     --cpu 1
+
+# Recommended: Store secrets securely
+#   ibmcloud ce secret create --name watsonx-secrets \
+#     --from-literal WATSONX_APIKEY=<your-key> \
+#     --from-literal WATSONX_PROJECT_ID=<your-project-id>
+#
+# Then reference:
+#   --env-from-secret watsonx-secrets
+
+# Health probe paths used by Code Engine
+healthProbe:
+  liveness: /health
+  readiness: /health
+
+# Scaling
+scaling:
+  minInstances: 0   # Scale to zero on Lite to save costs
+  maxInstances: 3
+  concurrency: 10
+
+# Resource requests
+resources:
+  memory: 2Gi       # Needed for sentence-transformers model in memory
+  cpu: "1"

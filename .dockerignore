@@ -1,0 +1,17 @@
+# .dockerignore — Exclude files from Docker build context
+.env
+.env.*
+!.env.example
+*.pyc
+__pycache__/
+.pytest_cache/
+.git/
+.gitignore
+*.log
+*.md
+!README.md
+.venv/
+venv/
+env/
+# Keep vector_store if pre-built; remove below line if building in Dockerfile
+# vector_store/

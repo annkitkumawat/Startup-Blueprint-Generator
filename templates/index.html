@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Startup Blueprint Generator — IBM Granite</title>
+  <style>
+    /* ── Reset & Base ───────────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --ibm-blue: #0f62fe;
+      --ibm-blue-dark: #0043ce;
+      --ibm-gray-10: #f4f4f4;
+      --ibm-gray-20: #e0e0e0;
+      --ibm-gray-60: #6f6f6f;
+      --ibm-gray-90: #262626;
+      --ibm-green: #24a148;
+      --ibm-red: #da1e28;
+      --ibm-yellow: #f1c21b;
+      --bg: #ffffff;
+      --surface: #f4f4f4;
+      --border: #e0e0e0;
+      --text: #161616;
+      --muted: #6f6f6f;
+      --radius: 4px;
+      --shadow: 0 2px 6px rgba(0,0,0,.12);
+      --max-w: 900px;
+    }
+    body {
+      font-family: 'IBM Plex Sans', 'Segoe UI', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      font-size: 15px;
+    }
+
+    /* ── Header ─────────────────────────────────────────────────────────── */
+    .site-header {
+      background: var(--ibm-gray-90);
+      color: #fff;
+      padding: 0 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 48px;
+    }
+    .site-header .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: .5px;
+    }
+    .site-header .brand svg { flex-shrink: 0; }
+    .badge {
+      background: var(--ibm-blue);
+      color: #fff;
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 20px;
+      font-weight: 500;
+    }
+
+    /* ── Hero ────────────────────────────────────────────────────────────── */
+    .hero {
+      background: linear-gradient(135deg, #001d6c 0%, #0043ce 100%);
+      color: #fff;
+      text-align: center;
+      padding: 48px 24px 40px;
+    }
+    .hero h1 { font-size: 2rem; font-weight: 700; margin-bottom: 10px; }
+    .hero p { font-size: 1rem; opacity: .85; max-width: 600px; margin: 0 auto; }
+
+    /* ── Main layout ─────────────────────────────────────────────────────── */
+    .container { max-width: var(--max-w); margin: 0 auto; padding: 32px 24px; }
+
+    /* ── Form card ───────────────────────────────────────────────────────── */
+    .form-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 28px;
+      margin-bottom: 32px;
+    }
+    .form-card h2 {
+      font-size: 1.1rem;
+      font-weight: 600;
+      margin-bottom: 20px;
+      color: var(--ibm-gray-90);
+    }
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+    .form-grid .full { grid-column: 1 / -1; }
+    label {
+      display: block;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--ibm-gray-90);
+      margin-bottom: 6px;
+    }
+    input[type="text"], select, textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      font-size: 14px;
+      font-family: inherit;
+      background: #fff;
+      color: var(--text);
+      transition: border-color .15s;
+    }
+    input[type="text"]:focus,
+    select:focus,
+    textarea:focus {
+      outline: none;
+      border-color: var(--ibm-blue);
+      box-shadow: 0 0 0 2px rgba(15,98,254,.2);
+    }
+    textarea { resize: vertical; min-height: 80px; }
+
+    /* ── Button ──────────────────────────────────────────────────────────── */
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--ibm-blue);
+      color: #fff;
+      border: none;
+      padding: 12px 28px;
+      font-size: 15px;
+      font-weight: 600;
+      border-radius: var(--radius);
+      cursor: pointer;
+      transition: background .15s;
+      margin-top: 20px;
+    }
+    .btn-primary:hover { background: var(--ibm-blue-dark); }
+    .btn-primary:disabled { background: var(--ibm-gray-20); color: var(--muted); cursor: not-allowed; }
+    .spinner {
+      width: 16px; height: 16px;
+      border: 2px solid rgba(255,255,255,.4);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+      display: none;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Status / Error banner ───────────────────────────────────────────── */
+    .alert {
+      padding: 12px 16px;
+      border-radius: var(--radius);
+      font-size: 13px;
+      margin-bottom: 20px;
+      display: none;
+    }
+    .alert.error { background: #fff1f1; border: 1px solid var(--ibm-red); color: var(--ibm-red); }
+    .alert.info  { background: #edf5ff; border: 1px solid var(--ibm-blue); color: var(--ibm-blue); }
+
+    /* ── Blueprint output ────────────────────────────────────────────────── */
+    #blueprint { display: none; }
+
+    .bp-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      margin-bottom: 24px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .bp-meta .tag {
+      background: #edf5ff;
+      color: var(--ibm-blue);
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 500;
+    }
+
+    .section-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      border-bottom: 2px solid var(--border);
+      margin-bottom: 24px;
+    }
+    .tab-btn {
+      background: none;
+      border: none;
+      padding: 10px 16px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--muted);
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      margin-bottom: -2px;
+      transition: color .15s;
+    }
+    .tab-btn:hover { color: var(--text); }
+    .tab-btn.active { color: var(--ibm-blue); border-bottom-color: var(--ibm-blue); }
+
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    .section-card {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+    }
+    .section-card h2 {
+      font-size: 1.05rem;
+      font-weight: 600;
+      color: var(--ibm-blue);
+      margin-bottom: 16px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    /* Markdown-rendered content styles */
+    .md-content h2, .md-content h3 { margin: 20px 0 8px; font-size: 1rem; }
+    .md-content h4 { margin: 16px 0 6px; font-size: .9rem; }
+    .md-content p { margin-bottom: 10px; }
+    .md-content ul, .md-content ol { padding-left: 20px; margin-bottom: 10px; }
+    .md-content li { margin-bottom: 4px; }
+    .md-content strong { font-weight: 600; }
+    .md-content em { font-style: italic; color: var(--ibm-gray-60); }
+    .md-content code {
+      background: var(--ibm-gray-10);
+      padding: 2px 5px;
+      border-radius: 3px;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 13px;
+    }
+    .md-content blockquote {
+      border-left: 3px solid var(--ibm-yellow);
+      padding-left: 12px;
+      color: var(--muted);
+      margin: 10px 0;
+    }
+    .md-content table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 12px 0;
+      font-size: 13px;
+    }
+    .md-content th {
+      background: var(--ibm-gray-10);
+      text-align: left;
+      padding: 8px 12px;
+      border: 1px solid var(--border);
+      font-weight: 600;
+    }
+    .md-content td {
+      padding: 7px 12px;
+      border: 1px solid var(--border);
+    }
+    .md-content tr:nth-child(even) td { background: #fafafa; }
+
+    /* Assumption warning highlight */
+    .assumption-warn {
+      background: #fff8e1;
+      border-left: 4px solid var(--ibm-yellow);
+      padding: 6px 12px;
+      margin: 6px 0;
+      border-radius: 0 var(--radius) var(--radius) 0;
+      font-size: 13px;
+    }
+
+    /* ── Sources bar ─────────────────────────────────────────────────────── */
+    .sources-bar {
+      margin-top: 24px;
+      padding: 12px 16px;
+      background: var(--ibm-gray-10);
+      border-radius: var(--radius);
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .sources-bar strong { color: var(--text); }
+
+    /* ── Responsive ──────────────────────────────────────────────────────── */
+    @media (max-width: 600px) {
+      .form-grid { grid-template-columns: 1fr; }
+      .hero h1 { font-size: 1.5rem; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- Header -->
+<header class="site-header">
+  <div class="brand">
+    <!-- IBM 8-bar logo simplified SVG -->
+    <svg width="20" height="20" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <rect width="32" height="4" rx="1" fill="#0f62fe"/>
+      <rect y="7" width="32" height="4" rx="1" fill="#0f62fe"/>
+      <rect x="6" y="14" width="20" height="4" rx="1" fill="#0f62fe"/>
+      <rect x="6" y="21" width="20" height="4" rx="1" fill="#0f62fe"/>
+      <rect y="28" width="32" height="4" rx="1" fill="#0f62fe"/>
+    </svg>
+    Startup Blueprint Generator Agent
+  </div>
+  <span class="badge">IBM Granite · watsonx.ai</span>
+</header>
+
+<!-- Hero -->
+<div class="hero">
+  <h1>🚀 Startup Blueprint Generator</h1>
+  <p>Describe your startup idea and get a fully structured blueprint — Business Model Canvas, Budget, GTM Strategy, Government Schemes, and Investor Connections — powered by IBM Granite and RAG.</p>
+</div>
+
+<!-- Main -->
+<main class="container">
+
+  <!-- Input Form -->
+  <div class="form-card">
+    <h2>Describe Your Startup</h2>
+    <div id="alertBox" class="alert"></div>
+
+    <form id="blueprintForm">
+      <div class="form-grid">
+        <!-- Idea (full width) -->
+        <div class="full">
+          <label for="idea">Startup Idea <span style="color:var(--ibm-red)">*</span></label>
+          <textarea id="idea" name="idea" placeholder="e.g. An AI-powered platform that helps farmers in rural India monitor crop health using satellite imagery and WhatsApp-based alerts…" required></textarea>
+        </div>
+
+        <!-- Target market -->
+        <div>
+          <label for="target_market">Target Market</label>
+          <input type="text" id="target_market" name="target_market" placeholder="e.g. Small-scale farmers in Tier 2 India" />
+        </div>
+
+        <!-- Budget -->
+        <div>
+          <label for="budget_inr">Available Budget</label>
+          <input type="text" id="budget_inr" name="budget_inr" placeholder="e.g. ₹25 lakhs or $30,000" />
+        </div>
+
+        <!-- Stage -->
+        <div>
+          <label for="stage">Funding Stage</label>
+          <select id="stage" name="stage">
+            <option value="pre-seed">Pre-Seed</option>
+            <option value="seed">Seed</option>
+            <option value="series-a">Series A</option>
+          </select>
+        </div>
+
+        <!-- Region -->
+        <div>
+          <label for="region">Region</label>
+          <input type="text" id="region" name="region" value="India" placeholder="e.g. India, Southeast Asia" />
+        </div>
+      </div>
+
+      <button type="submit" class="btn-primary" id="submitBtn">
+        <div class="spinner" id="spinner"></div>
+        <span id="btnText">Generate Blueprint</span>
+      </button>
+    </form>
+  </div>
+
+  <!-- Blueprint Output -->
+  <div id="blueprint">
+    <div class="bp-meta" id="bpMeta"></div>
+
+    <div class="section-tabs" id="sectionTabs">
+      <button class="tab-btn active" data-tab="tab-bmc">📋 Business Model Canvas</button>
+      <button class="tab-btn" data-tab="tab-budget">💰 Budget</button>
+      <button class="tab-btn" data-tab="tab-gtm">📣 GTM Strategy</button>
+      <button class="tab-btn" data-tab="tab-gov">🏛️ Gov. Schemes</button>
+      <button class="tab-btn" data-tab="tab-investors">🤝 Investors</button>
+    </div>
+
+    <div id="tab-bmc" class="tab-panel active">
+      <div class="section-card">
+        <h2>📋 Business Model Canvas</h2>
+        <div class="md-content" id="content-bmc"></div>
+      </div>
+    </div>
+    <div id="tab-budget" class="tab-panel">
+      <div class="section-card">
+        <h2>💰 Estimated Budget</h2>
+        <div class="md-content" id="content-budget"></div>
+      </div>
+    </div>
+    <div id="tab-gtm" class="tab-panel">
+      <div class="section-card">
+        <h2>📣 Go-To-Market Strategy</h2>
+        <div class="md-content" id="content-gtm"></div>
+      </div>
+    </div>
+    <div id="tab-gov" class="tab-panel">
+      <div class="section-card">
+        <h2>🏛️ Government Schemes & Legal Notes</h2>
+        <div class="md-content" id="content-gov"></div>
+      </div>
+    </div>
+    <div id="tab-investors" class="tab-panel">
+      <div class="section-card">
+        <h2>🤝 Investor & Incubator Connections</h2>
+        <div class="md-content" id="content-investors"></div>
+      </div>
+    </div>
+
+    <div class="sources-bar" id="sourcesBar"></div>
+  </div>
+
+</main>
+
+<script>
+  // ── Minimal Markdown renderer ──────────────────────────────────────────
+  function renderMarkdown(text) {
+    if (!text) return '';
+
+    // Escape HTML entities first
+    let html = text
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+
+    // ⚠ Assumption: highlight lines
+    html = html.replace(
+      /(^|\n)(⚠\s*Assumption:[^\n]*)/g,
+      '$1<div class="assumption-warn">$2</div>'
+    );
+
+    // Headers
+    html = html.replace(/^###### (.+)$/gm, '<h6>$1</h6>');
+    html = html.replace(/^##### (.+)$/gm, '<h5>$1</h5>');
+    html = html.replace(/^#### (.+)$/gm, '<h4>$1</h4>');
+    html = html.replace(/^### (.+)$/gm, '<h3>$1</h3>');
+    html = html.replace(/^## (.+)$/gm, '<h2>$1</h2>');
+    html = html.replace(/^# (.+)$/gm, '<h2>$1</h2>');
+
+    // Bold and italic
+    html = html.replace(/\*\*\*(.+?)\*\*\*/g, '<strong><em>$1</em></strong>');
+    html = html.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+    html = html.replace(/\*(.+?)\*/g, '<em>$1</em>');
+
+    // Inline code
+    html = html.replace(/`([^`]+)`/g, '<code>$1</code>');
+
+    // Tables
+    html = html.replace(
+      /((\|.+\|\n)+)/g,
+      (match) => {
+        const rows = match.trim().split('\n');
+        let tableHtml = '<table>';
+        rows.forEach((row, i) => {
+          if (row.match(/^\|[-| :]+\|$/)) return; // separator row
+          const cells = row.split('|').filter((_, idx, arr) => idx > 0 && idx < arr.length - 1);
+          const tag = i === 0 ? 'th' : 'td';
+          tableHtml += '<tr>' + cells.map(c => `<${tag}>${c.trim()}</${tag}>`).join('') + '</tr>';
+        });
+        tableHtml += '</table>';
+        return tableHtml;
+      }
+    );
+
+    // Unordered lists
+    html = html.replace(/(^- .+\n?)+/gm, (match) => {
+      const items = match.trim().split('\n').map(l => `<li>${l.replace(/^- /, '')}</li>`).join('');
+      return `<ul>${items}</ul>`;
+    });
+
+    // Ordered lists
+    html = html.replace(/(^\d+\. .+\n?)+/gm, (match) => {
+      const items = match.trim().split('\n').map(l => `<li>${l.replace(/^\d+\. /, '')}</li>`).join('');
+      return `<ol>${items}</ol>`;
+    });
+
+    // Paragraphs: wrap lines not already in block elements
+    html = html.replace(/\n{2,}/g, '</p><p>');
+    html = `<p>${html}</p>`;
+
+    // Clean up empty paragraphs
+    html = html.replace(/<p>\s*<\/p>/g, '');
+    html = html.replace(/<p>(<[huo])/g, '$1');
+    html = html.replace(/(<\/[huo][l1-6]?>)<\/p>/g, '$1');
+
+    return html;
+  }
+
+  // ── Tab switching ──────────────────────────────────────────────────────
+  document.getElementById('sectionTabs').addEventListener('click', (e) => {
+    const btn = e.target.closest('.tab-btn');
+    if (!btn) return;
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById(btn.dataset.tab).classList.add('active');
+  });
+
+  // ── Form submission ────────────────────────────────────────────────────
+  document.getElementById('blueprintForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const form = e.target;
+    const submitBtn = document.getElementById('submitBtn');
+    const spinner = document.getElementById('spinner');
+    const btnText = document.getElementById('btnText');
+    const alertBox = document.getElementById('alertBox');
+    const blueprintDiv = document.getElementById('blueprint');
+
+    // Gather form data
+    const payload = {
+      idea: form.idea.value.trim(),
+      target_market: form.target_market.value.trim(),
+      budget_inr: form.budget_inr.value.trim(),
+      stage: form.stage.value,
+      region: form.region.value.trim() || 'India',
+    };
+
+    if (!payload.idea) {
+      showAlert('Please describe your startup idea.', 'error');
+      return;
+    }
+
+    // Show loading state
+    submitBtn.disabled = true;
+    spinner.style.display = 'block';
+    btnText.textContent = 'Generating…';
+    blueprintDiv.style.display = 'none';
+    alertBox.style.display = 'none';
+
+    try {
+      showAlert('⏳ Retrieving context and generating blueprint via IBM Granite… This may take 20–60 seconds.', 'info');
+      alertBox.style.display = 'block';
+
+      const response = await fetch('/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.detail || `Server error: ${response.status}`);
+      }
+
+      // Populate sections
+      document.getElementById('content-bmc').innerHTML =
+        renderMarkdown(data.business_model_canvas.content);
+      document.getElementById('content-budget').innerHTML =
+        renderMarkdown(data.estimated_budget.content);
+      document.getElementById('content-gtm').innerHTML =
+        renderMarkdown(data.gtm_strategy.content);
+      document.getElementById('content-gov').innerHTML =
+        renderMarkdown(data.government_schemes.content);
+      document.getElementById('content-investors').innerHTML =
+        renderMarkdown(data.investors_incubators.content);
+
+      // Meta bar
+      document.getElementById('bpMeta').innerHTML = `
+        <span class="tag">Model: ${data.model_used}</span>
+        <span class="tag">⏱ ${data.generation_time_seconds}s</span>
+        <span style="color:var(--muted)">Idea: <strong>${escapeHtml(data.idea.substring(0, 80))}…</strong></span>
+      `;
+
+      // Sources
+      if (data.retrieved_sources && data.retrieved_sources.length) {
+        document.getElementById('sourcesBar').innerHTML =
+          `<strong>📚 Retrieved from:</strong> ${data.retrieved_sources.join(' · ')}`;
+      }
+
+      // Reset tabs to first
+      document.querySelectorAll('.tab-btn').forEach((b, i) => b.classList.toggle('active', i === 0));
+      document.querySelectorAll('.tab-panel').forEach((p, i) => p.classList.toggle('active', i === 0));
+
+      alertBox.style.display = 'none';
+      blueprintDiv.style.display = 'block';
+      blueprintDiv.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+    } catch (err) {
+      showAlert('❌ ' + err.message, 'error');
+    } finally {
+      submitBtn.disabled = false;
+      spinner.style.display = 'none';
+      btnText.textContent = 'Generate Blueprint';
+    }
+  });
+
+  function showAlert(msg, type) {
+    const box = document.getElementById('alertBox');
+    box.textContent = msg;
+    box.className = 'alert ' + type;
+    box.style.display = 'block';
+  }
+
+  function escapeHtml(str) {
+    return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+</script>
+
+</body>
+</html>
