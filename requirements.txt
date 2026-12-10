@@ -5,3 +5,4 @@ python-dotenv>=1.0.0
 ibm-watsonx-ai>=1.0.0
 sentence-transformers>=2.7.0
 numpy>=1.26.0
+streamlit>=1.35.0
