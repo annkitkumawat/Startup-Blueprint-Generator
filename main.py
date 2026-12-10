@@ -131,22 +131,21 @@ async def index_status():
     """Return whether the vector store index is ready."""
     from config import VECTOR_STORE_DIR
 
-    index_path = os.path.join(VECTOR_STORE_DIR, "index.faiss")
-    meta_path = os.path.join(VECTOR_STORE_DIR, "metadata.pkl")
+    store_path = os.path.join(VECTOR_STORE_DIR, "vector_store.pkl")
 
-    index_ready = os.path.exists(index_path) and os.path.exists(meta_path)
+    index_ready = os.path.exists(store_path)
     details = {}
     if index_ready:
         try:
             from rag_pipeline import get_vector_store
             vs = get_vector_store(VECTOR_STORE_DIR)
-            details["vector_count"] = vs.index.ntotal
+            details["vector_count"] = vs.ntotal
         except Exception:
             pass
 
     return {
         "index_ready": index_ready,
-        "index_path": index_path,
+        "store_path": store_path,
         **details,
     }
 

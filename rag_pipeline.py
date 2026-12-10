@@ -23,14 +23,6 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 # Lazy imports
 # ---------------------------------------------------------------------------
-def _lazy_import_faiss():
-    try:
-        import faiss
-        return faiss
-    except ImportError:
-        raise RuntimeError("faiss-cpu not installed. Run: pip install faiss-cpu")
-
-
 def _lazy_import_sentence_transformers():
     try:
         from sentence_transformers import SentenceTransformer
@@ -86,45 +78,46 @@ class StartupBlueprint:
 
 
 # ---------------------------------------------------------------------------
-# Vector store loader (singleton per process)
+# Vector store loader (singleton per process) — pure numpy, no FAISS DLL
 # ---------------------------------------------------------------------------
 class VectorStore:
     def __init__(self, vector_store_dir: str):
-        faiss = _lazy_import_faiss()
+        import numpy as np
         SentenceTransformer = _lazy_import_sentence_transformers()
 
-        index_path = os.path.join(vector_store_dir, "index.faiss")
-        meta_path = os.path.join(vector_store_dir, "metadata.pkl")
+        store_path = os.path.join(vector_store_dir, "vector_store.pkl")
 
-        if not os.path.exists(index_path):
+        if not os.path.exists(store_path):
             raise FileNotFoundError(
-                f"FAISS index not found at '{index_path}'. "
+                f"Vector store not found at '{store_path}'. "
                 "Run `python index_docs.py` first."
             )
 
-        logger.info("Loading FAISS index from %s", index_path)
-        self.index = faiss.read_index(index_path)
+        logger.info("Loading vector store from %s", store_path)
+        with open(store_path, "rb") as f:
+            store = pickle.load(f)
 
-        with open(meta_path, "rb") as f:
-            self.metadata: list[dict] = pickle.load(f)
+        self.embeddings: "np.ndarray" = store["embeddings"]   # (N, D) float32, L2-normed
+        self.metadata: list[dict] = store["metadata"]
+        self.ntotal: int = len(self.metadata)
 
         logger.info("Loading embedding model …")
-        self.embedder = SentenceTransformer("all-MiniLM-L6-v2")
-        logger.info("Vector store ready — %d vectors", self.index.ntotal)
+        self.embedder = SentenceTransformer(store.get("model_name", "all-MiniLM-L6-v2"))
+        logger.info("Vector store ready — %d vectors", self.ntotal)
 
     def retrieve(self, query: str, top_k: int = 5) -> list[dict]:
-        """Return the top_k most relevant chunks for query."""
+        """Return the top_k most relevant chunks via cosine similarity (dot product)."""
         import numpy as np
         q_emb = self.embedder.encode([query], convert_to_numpy=True).astype(np.float32)
-        import faiss as _faiss
-        _faiss.normalize_L2(q_emb)
-        scores, indices = self.index.search(q_emb, top_k)
+        norm = np.linalg.norm(q_emb)
+        if norm > 0:
+            q_emb = q_emb / norm
+        scores = (self.embeddings @ q_emb.T).squeeze()   # (N,)
+        top_indices = np.argsort(scores)[::-1][:top_k]
         results = []
-        for score, idx in zip(scores[0], indices[0]):
-            if idx < 0:
-                continue
-            chunk = dict(self.metadata[idx])
-            chunk["score"] = float(score)
+        for idx in top_indices:
+            chunk = dict(self.metadata[int(idx)])
+            chunk["score"] = float(scores[idx])
             results.append(chunk)
         return results
 
@@ -156,6 +149,12 @@ class GraniteClient:
         _, Credentials, ModelInference, GenParams = _lazy_import_watsonx()
 
         credentials = Credentials(url=url, api_key=api_key)
+        self.max_new_tokens = max_new_tokens
+        self.temperature = temperature
+        self.top_p = top_p
+
+        # Initialise with generation params for legacy models;
+        # chat models will use chat() method instead.
         self.model = ModelInference(
             model_id=model_id,
             credentials=credentials,
@@ -164,15 +163,36 @@ class GraniteClient:
                 GenParams.MAX_NEW_TOKENS: max_new_tokens,
                 GenParams.TEMPERATURE: temperature,
                 GenParams.TOP_P: top_p,
-                GenParams.STOP_SEQUENCES: ["Human:", "User:"],
             },
         )
         self.model_id = model_id
         logger.info("Granite client initialised — model: %s", model_id)
 
     def generate(self, prompt: str) -> str:
-        response = self.model.generate_text(prompt=prompt)
-        return response.strip()
+        """
+        Try the modern chat() endpoint first (works for granite-4-* and granite-3-*-instruct).
+        Fall back to generate_text() for older/base models.
+        """
+        # Attempt chat endpoint (suppresses deprecation warning)
+        try:
+            response = self.model.chat(
+                messages=[{"role": "user", "content": prompt}],
+                params={
+                    "max_tokens": self.max_new_tokens,
+                    "temperature": self.temperature,
+                    "top_p": self.top_p,
+                },
+            )
+            # SDK returns dict with OpenAI-compatible structure
+            if isinstance(response, dict):
+                choices = response.get("choices", [])
+                if choices:
+                    return choices[0].get("message", {}).get("content", "").strip()
+            return str(response).strip()
+        except Exception as chat_err:
+            logger.debug("chat() failed (%s), falling back to generate_text()", chat_err)
+            response = self.model.generate_text(prompt=prompt)
+            return response.strip()
 
 
 _granite_client_instance: Optional[GraniteClient] = None
